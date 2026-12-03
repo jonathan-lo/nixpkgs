@@ -2,6 +2,9 @@ return {
   "mfussenegger/nvim-lint",
   optional = true,
   opts = {
+    linters_by_ft = {
+      kotlin = {}, -- disable ktlint from the Kotlin extra
+    },
     linters = {
       -- https://github.com/LazyVim/LazyVim/discussions/2268
       -- markdownlint-cli2 has no --disable flag, so rules are turned off via a base
