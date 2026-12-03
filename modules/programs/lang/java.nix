@@ -11,6 +11,7 @@
           [
             maven
             jdt-language-server
+            ktlint
           ]
           ++ lib.optionals (!pkgs.stdenv.isDarwin) [ kotlin-language-server ];
 
