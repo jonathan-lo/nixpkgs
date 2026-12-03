@@ -135,6 +135,13 @@ let
     }
   ];
 
+  intellijCondition = type: [
+    {
+      inherit type;
+      bundle_identifiers = [ "^com\\.jetbrains\\.intellij$" ];
+    }
+  ];
+
   mkModSwap = from: to: {
     type = "basic";
     from = {
@@ -142,7 +149,7 @@ let
       modifiers.optional = [ "any" ];
     };
     to = [ { key_code = to; } ];
-    conditions = externalKeyboardCondition;
+    conditions = externalKeyboardCondition ++ intellijCondition "frontmost_application_unless";
   };
 
   optCmdSwapManipulators = [
@@ -151,6 +158,23 @@ let
     (mkModSwap "right_option" "right_command")
     (mkModSwap "right_command" "right_option")
   ];
+
+  # Keep the macOS app switch shortcut when IntelliJ gets unswapped modifiers.
+  intellijAppSwitchManipulators =
+    map
+      (
+        side:
+        mkSwap {
+          fromMod = "${side}_option";
+          toMod = "${side}_command";
+          key = "tab";
+          conditions = externalKeyboardCondition ++ intellijCondition "frontmost_application_if";
+        }
+      )
+      [
+        "left"
+        "right"
+      ];
 
   karabinerConfig = {
     global = {
@@ -170,6 +194,10 @@ let
             "basic.to_if_held_down_threshold_milliseconds" = 500;
           };
           rules = [
+            {
+              description = "Keep Alt+Tab in IntelliJ on external keyboards";
+              manipulators = intellijAppSwitchManipulators;
+            }
             {
               description = "Swap Option ↔ Command on external keyboards";
               manipulators = optCmdSwapManipulators;
@@ -200,7 +228,56 @@ in
     ];
   };
 
-  flake.modules.homeManager.karabiner = {
-    xdg.configFile."karabiner/karabiner.json".text = builtins.toJSON karabinerConfig;
-  };
+  flake.modules.homeManager.karabiner =
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
+    let
+      defaults = pkgs.writeText "karabiner-defaults.json" (builtins.toJSON karabinerConfig);
+      installConfig = pkgs.writeShellScript "install-karabiner-config" ''
+        set -eu
+        umask 077
+        configDir=$1
+        stateDir=$2
+        live="$configDir/karabiner.json"
+        state="$stateDir/last-applied.json"
+        defaults=${defaults}
+
+        if [[ -L "$live" || ( -e "$live" && ! -f "$live" ) ]]; then
+          echo "karabiner: skipping unexpected config file: $live" >&2
+          exit 0
+        fi
+
+        copyAtomically() (
+          set -e
+          tmp=$(mktemp "$2.tmp.XXXXXXXX")
+          trap 'rm -f "$tmp"' EXIT
+          install -m 600 "$1" "$tmp"
+          mv -f "$tmp" "$2"
+        )
+
+        mkdir -p "$configDir" "$stateDir"
+        if [[ ! -e "$live" ]]; then
+          copyAtomically "$defaults" "$live"
+        elif [[ -f "$state" ]] && ! cmp -s "$defaults" "$state" && ! cmp -s "$defaults" "$live"; then
+          backup=$(mktemp "$stateDir/karabiner.previous.XXXXXXXX")
+          install -m 600 "$live" "$backup"
+          echo "karabiner: backed up previous config to $backup"
+          copyAtomically "$defaults" "$live"
+        fi
+        if ! cmp -s "$defaults" "$state"; then
+          copyAtomically "$defaults" "$state"
+        fi
+      '';
+    in
+    {
+      # Run after Home Manager removes the old config symlink. Keep app edits
+      # on unchanged rebuilds; when the Nix config changes, back them up first.
+      home.activation.installKarabinerConfig = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+        run ${installConfig} ${lib.escapeShellArg "${config.xdg.configHome}/karabiner"} ${lib.escapeShellArg "${config.xdg.stateHome}/karabiner"}
+      '';
+    };
 }
