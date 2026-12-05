@@ -34,6 +34,7 @@ in
       home = {
         packages = with pkgs; [
           devenv
+          imagemagick
           jq
           just
           nixfmt
