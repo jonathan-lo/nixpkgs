@@ -1,4 +1,16 @@
 onboarding = false
 
+[keys]
+prefix = "ctrl+space"
+navigate_workspace_down = "j"
+#navigate_pane_down = "ctrl+j"
+#navigate_pane_up = "ctrl+k"
+split_vertical = "prefix+|"
+
+focus_pane_left = ["prefix+h", "ctrl+alt+h"]
+focus_pane_down = ["prefix+j", "ctrl+alt+j"]
+focus_pane_up = ["prefix+k", "ctrl+alt+k"]
+focus_pane_right = ["prefix+l", "ctrl+alt+l"]
+
 [ui.toast]
 delivery = "herdr"
