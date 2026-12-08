@@ -63,16 +63,11 @@
         NVIM_APPNAME = "lazyvim";
         NVIM_TREESITTER_PARSERS = "${grammarsPath}";
       }
-      // (
-        if pkgs.stdenv.isDarwin then
-          {
-            DYLD_FALLBACK_LIBRARY_PATH = "${pkgs.pcre2.out}/lib";
-          }
-        else
-          {
-            LD_LIBRARY_PATH = "${pkgs.pcre2.out}/lib";
-          }
-      );
+      # The Linux CodeSnap generator loads without a library-path override.
+      # Exporting PCRE2 globally makes unrelated programs load an incompatible ABI.
+      // lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
+        DYLD_FALLBACK_LIBRARY_PATH = "${pkgs.pcre2.out}/lib";
+      };
 
       home.packages = with pkgs; [
         codesnap
