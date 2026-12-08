@@ -1,0 +1,2 @@
+# Use Noctalia v5 defaults; add curated overrides here.
+# GUI changes are saved separately in ~/.local/state/noctalia/settings.toml.
